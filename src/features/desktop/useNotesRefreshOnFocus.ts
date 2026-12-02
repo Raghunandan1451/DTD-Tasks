@@ -4,9 +4,14 @@ import { setFileState } from "@src/lib/store/slices/markdownSlice";
 import { getNotesStore } from "@src/lib/storage";
 import { flushPendingSaves } from "@src/lib/utils/persistMiddleware";
 
+const EXTERNAL_NOTES_CHECK_MS = 1000;
+
 /**
- * Desktop only. When the window gets focus back, look for notes changed outside
- * the app (edited, added, renamed or deleted in the file explorer) and load them.
+ * Desktop only. Looks for notes changed outside the app (edited, added, renamed
+ * or deleted in the file explorer) while the app is open, as well as when the
+ * window regains focus. This means a Markdown file copied directly into the
+ * data folder is available to select and preview without first editing it here.
+ *
  * The app's own edits are saved first, so they are never overwritten; if a note
  * changed in both places, the app's text is kept in a "(conflict ...)" copy and
  * `onConflicts` is told.
@@ -39,6 +44,11 @@ export const useNotesRefreshOnFocus = (
 			}
 		};
 		window.addEventListener("focus", check);
-		return () => window.removeEventListener("focus", check);
+		const interval = window.setInterval(check, EXTERNAL_NOTES_CHECK_MS);
+		void check();
+		return () => {
+			window.removeEventListener("focus", check);
+			window.clearInterval(interval);
+		};
 	}, [enabled, onConflicts]);
 };
