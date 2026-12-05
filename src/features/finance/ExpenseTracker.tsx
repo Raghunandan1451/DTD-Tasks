@@ -31,6 +31,7 @@ import { useSavingsSnapshots } from "@src/features/finance/budget_planning/hooks
 import { useFinanceUploadHandler } from "@src/features/finance/hooks/useFinanceUploadHandler";
 import DownloadOptionsModal from "@src/features/finance/components/DownloadOptionsModal";
 import { setBudgetPlanForMonth } from "@src/lib/store/slices/financeSlice";
+import { useExpensesRefreshOnFocus } from "@src/features/desktop/useExpensesRefreshOnFocus";
 
 const ExpenseTracker = () => {
 	const dispatch = useDispatch<AppDispatch>();
@@ -64,6 +65,7 @@ const ExpenseTracker = () => {
 	const [isExportingReports, setIsExportingReports] = useState(false);
 
 	useFinanceHydration();
+	useExpensesRefreshOnFocus(Boolean(window.desktop));
 	useSavingsSnapshots({ finance, expenses, expensesLoaded });
 	const handleUpload = useFinanceUploadHandler();
 

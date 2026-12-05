@@ -134,6 +134,12 @@ export const createFolderJournalStore = (
 
 	return {
 		problems: async () => [...problems],
+		refresh: () =>
+			enqueue(async () => {
+				dayList = null;
+				days.clear();
+				dayOfEntry.clear();
+			}),
 
 		add: (input) =>
 			enqueue(async () => {

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import NotificationCenter from "@src/components/ui/toast/NotificationCenter";
 import useNotifications from "@src/lib/hooks/useNotifications";
 // Hook responsible to handle downalod of selected item in a zip file.
@@ -11,11 +11,17 @@ import LegacyEventsNotice from "@src/features/home/components/LegacyEventsNotice
 import OpenFolderButton from "@src/features/desktop/OpenFolderButton";
 import ImportBackup from "@src/features/desktop/ImportBackup";
 import Timeline from "@src/features/home/components/timeline/Timeline";
+import { useHomeRefreshOnFocus } from "@src/features/desktop/useHomeRefreshOnFocus";
 
 const Home: React.FC = () => {
 	const { notifications, showNotification } = useNotifications();
 	// Bumped after an import: remounting the feed makes it reload its data.
 	const [feedVersion, setFeedVersion] = useState(0);
+	const refreshHome = useCallback(
+		() => setFeedVersion((value) => value + 1),
+		[],
+	);
+	useHomeRefreshOnFocus(Boolean(window.desktop), refreshHome);
 
 	const {
 		isDownloading,

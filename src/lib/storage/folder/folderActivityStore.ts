@@ -75,6 +75,11 @@ export const createFolderActivityStore = (
 
 	return {
 		problems: async () => [...problems],
+		refresh: () =>
+			enqueue(async () => {
+				monthList = null;
+				months.clear();
+			}),
 
 		log: (fileId, name, action, meta, now) =>
 			enqueue(async () => {
