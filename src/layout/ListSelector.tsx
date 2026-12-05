@@ -13,8 +13,12 @@ import {
 } from "lucide-react";
 import ThemeToggle from "@src/components/shared/theme_toggler/ThemeToggle";
 import ChangeFolderButton from "@src/features/desktop/ChangeFolderButton";
-import { DESKTOP_APP_DOWNLOAD_URL, resolveDesktopDownload } from "@src/lib/desktop/links";
+import {
+	DESKTOP_APP_DOWNLOAD_URL,
+	resolveDesktopDownload,
+} from "@src/lib/desktop/links";
 import { useNavCollapsed } from "@src/lib/hooks/useNavCollapsed";
+import Button from "@src/components/ui/button/Button";
 
 export interface NavItem {
 	id: string; // route segment
@@ -91,7 +95,7 @@ const ListSelector: React.FC = () => {
 			<div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
 				<div className="flex justify-between items-center px-4 py-3">
 					{/* Hamburger Button */}
-					<button
+					<Button
 						onClick={toggleMenu}
 						className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
 						aria-label="Toggle menu"
@@ -118,7 +122,7 @@ const ListSelector: React.FC = () => {
 								/>
 							)}
 						</svg>
-					</button>
+					</Button>
 
 					{/* Logo/Brand */}
 					<h1 className="text-lg font-bold text-gray-800 dark:text-gray-200">
@@ -150,7 +154,7 @@ const ListSelector: React.FC = () => {
 						<h2 className="text-xl font-bold text-gray-800 dark:text-gray-200">
 							DTD Tasks
 						</h2>
-						<button
+						<Button
 							onClick={closeMenu}
 							className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
 						>
@@ -167,7 +171,7 @@ const ListSelector: React.FC = () => {
 									d="M6 18L18 6M6 6l12 12"
 								/>
 							</svg>
-						</button>
+						</Button>
 					</div>
 
 					{/* Navigation Links */}
@@ -234,7 +238,7 @@ const ListSelector: React.FC = () => {
 						className={`flex items-center gap-1 ${collapsed ? "flex-col" : ""}`}
 					>
 						<ThemeToggle />
-						<button
+						<Button
 							type="button"
 							onClick={toggleCollapsed}
 							aria-expanded={!collapsed}
@@ -255,7 +259,7 @@ const ListSelector: React.FC = () => {
 							) : (
 								<PanelLeftClose className="h-5 w-5" />
 							)}
-						</button>
+						</Button>
 					</div>
 				</div>
 				<div className="flex flex-col gap-1">
@@ -308,7 +312,9 @@ const ListSelector: React.FC = () => {
 							onClick={(event) => {
 								// Go straight to the installer for this computer; the href is the fallback.
 								event.preventDefault();
-								void resolveDesktopDownload().then((url) => window.location.assign(url));
+								void resolveDesktopDownload().then((url) =>
+									window.location.assign(url),
+								);
 							}}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -318,7 +324,10 @@ const ListSelector: React.FC = () => {
 								collapsed ? "justify-center" : ""
 							}`}
 						>
-							<Download className="h-4 w-4 shrink-0" aria-hidden />
+							<Download
+								className="h-4 w-4 shrink-0"
+								aria-hidden
+							/>
 							{!collapsed && (
 								<span className="whitespace-nowrap">
 									Get desktop app

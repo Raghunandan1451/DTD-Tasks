@@ -1,18 +1,14 @@
 import React, { useSyncExternalStore } from "react";
-import {
-	DbStatus,
-	getDbStatus,
-	subscribeDbStatus,
-} from "@src/lib/db/database";
+import { DbStatus, getDbStatus, subscribeDbStatus } from "@src/lib/db/database";
 
 const MESSAGES: Record<Exclude<DbStatus, "idle">, string> = {
 	blocked:
 		"Close other DTD Tasks tabs to finish updating your local data. Saving is paused until then.",
-	error:
-		"Couldn't read or save your local data. Storage may be full or blocked; recent changes might not be saved.",
+	error: "Couldn't read or save your local data. Storage may be full or blocked; recent changes might not be saved.",
 };
 
 const DbStatusBanner: React.FC = () => {
+	// useSyncExternalStore subscribes React to external store and reads its current snapshot.
 	const status = useSyncExternalStore(subscribeDbStatus, getDbStatus);
 	if (status === "idle") return null;
 

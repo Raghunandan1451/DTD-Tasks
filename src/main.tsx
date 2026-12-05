@@ -11,6 +11,7 @@ const DesktopGate =
 		? lazy(() => import("@src/features/desktop/DesktopGate"))
 		: null;
 
+// root file for web application.
 createRoot(document.getElementById("root")!).render(
 	<Provider store={store}>
 		<React.StrictMode>

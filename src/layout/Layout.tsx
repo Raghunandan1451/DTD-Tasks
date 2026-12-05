@@ -1,7 +1,8 @@
 import React from "react";
 import { Outlet } from "react-router-dom";
+// List selector is a sidebar component to select different lists of tasks.
 import ListSelector from "@src/layout/ListSelector";
-import DbStatusBanner from "@src/components/shared/db_status/DbStatusBanner";
+import DbStatusBanner from "@src/layout/DbStatusBanner";
 
 const Layout: React.FC = () => {
 	return (
