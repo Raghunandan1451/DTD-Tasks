@@ -1,19 +1,20 @@
+// ── Imports ──
 import {
-	BrowserWindow,
 	Menu,
 	app,
 	dialog,
 	ipcMain,
-	net,
 	protocol,
 	shell,
+	type BrowserWindow,
 	type IpcMainInvokeEvent,
 } from "electron";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { promises as fs } from "node:fs";
 import type { FolderState } from "@src/lib/desktop/types";
 import { readConfig, writeConfig } from "@shell/appConfig";
+import { createWindow, DEV_URL } from "@shell/createWindow";
+import { ORIGIN, registerProtocol, SCHEME } from "@shell/registerProtocol";
 import {
 	folderToOpen,
 	inspectFolder,
@@ -29,14 +30,8 @@ import {
 	writeText,
 } from "@shell/folderService";
 
-const SCHEME = "app";
-const HOST = "dtdtasks";
-const ORIGIN = `${SCHEME}://${HOST}`;
-// `yarn desktop:dev` points this at the Vite dev server.
-const DEV_URL = app.isPackaged ? undefined : process.env.DTDTASKS_DEV_URL;
-const DIST = path.join(__dirname, "..", "dist-desktop");
-const FLUSH_TIMEOUT_MS = 4000;
-
+// ── Application configuration ──
+// DEV_URL, DIST, test-only environment variables, and privileged scheme registration.
 // Test-only switches. A packaged app ignores them.
 if (!app.isPackaged && process.env.DTDTASKS_USER_DATA) {
 	app.setPath("userData", process.env.DTDTASKS_USER_DATA);
@@ -51,11 +46,14 @@ protocol.registerSchemesAsPrivileged([
 	},
 ]);
 
+// ── Shared application state ──
+// root, pending, and mainWindow
 let root: string | null = null;
 /** A folder the user picked that still needs a yes from them. */
 let pending: string | null = null;
 let mainWindow: BrowserWindow | null = null;
 
+// ── Folder state management ──
 const configDir = () => app.getPath("userData");
 
 async function stateFor(candidate: string): Promise<FolderState> {
@@ -108,6 +106,7 @@ async function currentState(): Promise<FolderState> {
 	return { status: "problem", path: dataFolder, problem: "damaged-marker" };
 }
 
+// ── IPC security and registration ──
 function trustedSender(event: IpcMainInvokeEvent): boolean {
 	const url = event.senderFrame?.url ?? "";
 	return url.startsWith(`${ORIGIN}/`) || (!!DEV_URL && url.startsWith(DEV_URL));
@@ -129,6 +128,7 @@ function needRoot(): string {
 }
 
 function registerIpc() {
+	// Folder management
 	handle("folder:getState", currentState);
 
 	handle("folder:choose", async () => {
@@ -167,6 +167,7 @@ function registerIpc() {
 		return { status: "none" } satisfies FolderState;
 	});
 
+	// Data folder filesystem operations
 	handle("fs:readText", (rel: string) => readText(needRoot(), rel));
 	handle("fs:writeText", (rel: string, content: string) =>
 		writeText(needRoot(), rel, String(content)),
@@ -175,6 +176,14 @@ function registerIpc() {
 	handle("fs:writeBinary", (rel: string, base64: string) =>
 		writeBinary(needRoot(), rel, String(base64)),
 	);
+	handle("fs:list", (rel: string) => listDir(needRoot(), rel));
+	handle("fs:mkdir", (rel: string) => makeDir(needRoot(), rel));
+	handle("fs:rename", (from: string, to: string) => renamePath(needRoot(), from, to));
+	handle("fs:trash", (rel: string) =>
+		trashPath(needRoot(), rel, (absolute) => shell.trashItem(absolute)),
+	);
+
+	// Shell operations
 	// Exports are written straight into the data folder (no Save dialog): Exports/, QR/, Finance/ or Boards/.
 	// `replace` overwrites a same-named file (regenerated PDFs); otherwise a taken name becomes "name (2).ext".
 	handle("shell:saveFile", async (name: string, base64: string, folder?: string, replace?: boolean) => {
@@ -197,90 +206,9 @@ function registerIpc() {
 		const error = await shell.openPath(target);
 		if (error) throw new Error(error);
 	});
-	handle("fs:list", (rel: string) => listDir(needRoot(), rel));
-	handle("fs:mkdir", (rel: string) => makeDir(needRoot(), rel));
-	handle("fs:rename", (from: string, to: string) => renamePath(needRoot(), from, to));
-	handle("fs:trash", (rel: string) =>
-		trashPath(needRoot(), rel, (absolute) => shell.trashItem(absolute)),
-	);
 }
 
-/** Serve the built app from app://dtdtasks/, falling back to index.html for routes. */
-function registerProtocol() {
-	protocol.handle(SCHEME, async (request) => {
-		const url = new URL(request.url);
-		if (url.host !== HOST) return new Response("Not found", { status: 404 });
-		const requested = decodeURIComponent(url.pathname).replace(/^\/+/, "");
-		const candidate = path.resolve(DIST, requested || "index.html");
-		const inside = path.relative(DIST, candidate);
-		let file = path.join(DIST, "index.html");
-		if (inside && !inside.startsWith("..") && !path.isAbsolute(inside)) {
-			try {
-				if ((await fs.stat(candidate)).isFile()) file = candidate;
-			} catch {
-				/* a route like /notes: serve the app shell */
-			}
-		}
-		return net.fetch(pathToFileURL(file).toString());
-	});
-}
-
-function createWindow() {
-	const win = new BrowserWindow({
-		width: 1280,
-		height: 820,
-		minWidth: 360,
-		minHeight: 480,
-		show: false,
-		backgroundColor: "#111827",
-		webPreferences: {
-			preload: path.join(__dirname, "preload.cjs"),
-			contextIsolation: true,
-			nodeIntegration: false,
-			sandbox: true,
-		},
-	});
-	mainWindow = win;
-	win.once("ready-to-show", () => win.show());
-
-	// Only the app itself may be shown here; links go to the real browser.
-	win.webContents.on("will-navigate", (event, target) => {
-		if (target.startsWith(`${ORIGIN}/`) || (DEV_URL && target.startsWith(DEV_URL))) return;
-		event.preventDefault();
-		if (/^https?:\/\//i.test(target)) void shell.openExternal(target);
-	});
-	win.webContents.setWindowOpenHandler(({ url }) => {
-		if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
-		return { action: "deny" };
-	});
-
-	// Let the page save everything before the window goes away.
-	let flushed = false;
-	win.on("close", (event) => {
-		if (flushed) return;
-		event.preventDefault();
-		let done = false;
-		const finish = () => {
-			if (done) return;
-			done = true;
-			ipcMain.removeListener("desktop:flushed", onFlushed);
-			flushed = true;
-			win.close();
-		};
-		const onFlushed = (e: Electron.IpcMainEvent) => {
-			if (e.sender === win.webContents) finish();
-		};
-		ipcMain.on("desktop:flushed", onFlushed);
-		setTimeout(finish, FLUSH_TIMEOUT_MS);
-		win.webContents.send("desktop:before-close");
-	});
-	win.on("closed", () => {
-		mainWindow = null;
-	});
-
-	void win.loadURL(DEV_URL ?? `${ORIGIN}/`);
-}
-
+// ── Application lifecycle ──
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
 	app.quit();
@@ -295,7 +223,9 @@ if (!gotLock) {
 		Menu.setApplicationMenu(null);
 		registerProtocol();
 		registerIpc();
-		createWindow();
+		mainWindow = createWindow(() => {
+			mainWindow = null;
+		});
 	});
 	app.on("window-all-closed", () => app.quit());
 }

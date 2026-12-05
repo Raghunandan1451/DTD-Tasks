@@ -126,7 +126,12 @@ export async function prepareFolder(root: string): Promise<void> {
 	);
 }
 
-export class UnsafePathError extends Error {}
+export class UnsafePathError extends Error {
+	constructor(message = "Path must stay inside the data folder") {
+		super(message);
+		this.name = "UnsafePathError";
+	}
+}
 
 const isInside = (root: string, target: string) => {
 	const rel = path.relative(root, target);
@@ -137,6 +142,8 @@ const isInside = (root: string, target: string) => {
  * Turn a path the page sent into a real path inside the data folder.
  * Rejects absolute paths, `..`, drive letters, UNC paths and NUL, and anything
  * that reaches outside through a symlink.
+ * stat() follows the link, so it sees a directory.
+ * lstat() sees the link itself, so it can be used to check for a symlink.
  */
 export async function resolveInside(
 	root: string,
@@ -151,11 +158,11 @@ export async function resolveInside(
 		/^[a-zA-Z]:/.test(normalized) ||
 		normalized.split("/").some((part) => part === "..")
 	) {
-		throw new UnsafePathError("Path must stay inside the data folder");
+		throw new UnsafePathError();
 	}
 	const target = path.resolve(root, normalized);
 	if (!isInside(root, target)) {
-		throw new UnsafePathError("Path must stay inside the data folder");
+		throw new UnsafePathError();
 	}
 
 	// Follow links on the deepest part that already exists.
@@ -163,17 +170,19 @@ export async function resolveInside(
 	let probe = target;
 	for (;;) {
 		try {
-			const real = await fs.realpath(probe);
-			if (!isInside(realRoot, real)) {
-				throw new UnsafePathError("Path leaves the data folder");
-			}
-			break;
+			await fs.lstat(probe);
 		} catch (error) {
-			if (error instanceof UnsafePathError) throw error;
+			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+
 			const parent = path.dirname(probe);
-			if (parent === probe) break;
+			if (parent === probe) throw error;
 			probe = parent;
+
+			continue;
 		}
+		const real = await fs.realpath(probe);
+		if (!isInside(realRoot, real)) throw new UnsafePathError();
+		break;
 	}
 	return target;
 }
