@@ -71,6 +71,16 @@ describe("folder notes store", () => {
 		expect(second).toEqual(first);
 	});
 
+	it("remembers when an external note was discovered without rewriting it", async () => {
+		const h = fakeFs(inNotes({ "a.md": "# External note" }));
+		const first = (await createFolderNotesStore(h.fs).loadTree())!.files[0] as File;
+		expect(first.firstSeenDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		await h.fs.rename("Notes/a.md", "Notes/renamed.md");
+		const renamed = (await createFolderNotesStore(h.fs).loadTree())!.files[0] as File;
+		expect(renamed.firstSeenDate).toBe(first.firstSeenDate);
+		expect(h.files.get("Notes/renamed.md")).toBe("# External note");
+	});
+
 	it("keeps the id of a note renamed outside the app", async () => {
 		const h = fakeFs(inNotes({ "a.md": "same text" }));
 		const before = (await createFolderNotesStore(h.fs).loadTree())!.files[0];

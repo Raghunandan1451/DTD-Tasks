@@ -27,6 +27,7 @@ import ModeSelector, {
 	EditorMode,
 } from "@src/components/shared/preview_editor/ModeSelector";
 import Button from "@src/components/ui/button/Button";
+import { findFileByPath } from "@src/lib/utils/treeUtils";
 
 interface DiaryEditorProps {
 	className?: string;
@@ -82,7 +83,7 @@ const TOGGLE_GROUP = "flex gap-1 bg-gray-700/50 rounded-lg p-1";
  * added and are never editable.
  */
 const DiaryEditor: FC<DiaryEditorProps> = ({ className = "", onBack }) => {
-	const { selectedFile, content } = useSelector(
+	const { selectedFile, content, files } = useSelector(
 		(state: RootState) => state.fileManager,
 	);
 	const dispatch = useDispatch();
@@ -107,6 +108,9 @@ const DiaryEditor: FC<DiaryEditorProps> = ({ className = "", onBack }) => {
 	const focusAfterRender = useRef<number | null>(null);
 
 	const pages = useMemo(() => parsePages(content || ""), [content]);
+	const selectedNote = selectedFile ? findFileByPath(files, selectedFile) : null;
+	const firstSeenDate = selectedNote?.type === "file" ? selectedNote.firstSeenDate : undefined;
+	const displayPages = useMemo(() => pages.map((page) => page.date || !firstSeenDate ? page : { ...page, date: firstSeenDate }), [pages, firstSeenDate]);
 	const merge = useMemo(() => mergeSameDayPages(pages), [pages]);
 
 	const registerTextarea = useCallback(
@@ -303,7 +307,7 @@ const DiaryEditor: FC<DiaryEditorProps> = ({ className = "", onBack }) => {
 
 				{view === "scroll" ? (
 					<div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto scrollbar-hide">
-						{pages.map((page, i) => (
+						{displayPages.map((page, i) => (
 							<EntryCard
 								key={i}
 								page={page}
@@ -317,7 +321,7 @@ const DiaryEditor: FC<DiaryEditorProps> = ({ className = "", onBack }) => {
 						))}
 					</div>
 				) : (
-					<BookView pages={pages} spread={spread} />
+					<BookView pages={displayPages} spread={spread} />
 				)}
 			</div>
 			<ConfirmationModal

@@ -98,6 +98,13 @@ export const persistMiddleware: Middleware =
 		if (!isReduxAction(action)) return next(action);
 
 		const sliceName = action.type.split("/")[0];
+		// Thunk lifecycle and selection actions do not change note files. In
+		// particular, saving the pre-hydration state can race the loaded tree.
+		if (sliceName === "fileManager" && (
+			/^fileManager\/hydrate\//.test(action.type) ||
+			action.type === "fileManager/selectFile" ||
+			action.type === "fileManager/deselectFile"
+		)) return next(action);
 		if (
 			sliceName === "fileManager" &&
 			action.type !== MARKDOWN_RELOAD_ACTION
