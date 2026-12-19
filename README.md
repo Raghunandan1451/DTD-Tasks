@@ -50,12 +50,12 @@ yarn desktop:typecheck  # type-check the Electron code
 ```
 
 - Needs Node 22.12 or newer (Electron 45). Docker and the web build do not download the Electron binary (`ELECTRON_SKIP_BINARY_DOWNLOAD=1`); set the same variable on Vercel.
-- On first start the app asks for a data folder and will not run without one. If the folder later goes missing or can't be written, you get a recovery screen; it never silently creates a new one.
+- A new Windows installation uses sibling `Application/` and `Data/` folders. Updates replace files in `Application/`; your data lives in `Data/`. You can choose another data folder from the app. Existing installations keep their current install location and chosen data folder. If a configured data folder later goes missing or can't be written, you get a recovery screen; it is never silently recreated.
 - The installer is **unsigned** for now, so Windows SmartScreen shows a warning ("More info" → "Run anyway"). Updates are manual: download the new installer from the GitHub Releases page and run it over the old one.
 
 ### Where the desktop app keeps your data
 
-Pick (or create) one folder on first start. Each page has its own sub-folder, and everything is a normal file you can open, copy or back up:
+The default is the `Data` folder next to `Application` for a new Windows installation. You can also choose another folder. Each page has its own sub-folder, and everything is a normal file you can open, copy or back up:
 
 | Folder | What is in it |
 | --- | --- |

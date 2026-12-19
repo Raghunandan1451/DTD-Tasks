@@ -91,8 +91,22 @@ async function acceptFolder(candidate: string): Promise<FolderState> {
 }
 
 async function currentState(): Promise<FolderState> {
-	const { dataFolder } = await readConfig(configDir());
-	if (!dataFolder) return { status: "none" };
+	const { dataFolder, skipDefaultDataFolder } = await readConfig(configDir());
+	if (!dataFolder) {
+		// Only the Windows installer creates this layout. Existing configurations
+		// and manually selected data folders always take precedence.
+		const applicationDir = path.dirname(process.execPath);
+		if (app.isPackaged && process.platform === "win32" && !skipDefaultDataFolder && path.basename(applicationDir).toLowerCase() === "application") {
+			const candidate = path.join(path.dirname(applicationDir), "Data");
+			try {
+				await fs.mkdir(candidate, { recursive: true });
+				return await stateFor(candidate);
+			} catch {
+				return { status: "problem", path: candidate, problem: "not-writable" };
+			}
+		}
+		return { status: "none" };
+	}
 	const result = await inspectFolder(dataFolder);
 	if (result.kind === "ok") {
 		root = dataFolder;
@@ -163,7 +177,7 @@ function registerIpc() {
 	handle("folder:forget", async () => {
 		root = null;
 		pending = null;
-		await writeConfig(configDir(), {});
+		await writeConfig(configDir(), { skipDefaultDataFolder: true });
 		return { status: "none" } satisfies FolderState;
 	});
 
