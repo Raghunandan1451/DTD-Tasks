@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ListSelector from "@src/layout/ListSelector";
 import "@testing-library/jest-dom";
@@ -80,6 +80,20 @@ describe("ListSelector component", () => {
 
 		expect(desktopLink("Notes")).toHaveAttribute("href", "/notes");
 		expect(desktopLink("Boards")).toHaveAttribute("href", "/boards");
+	});
+
+	it("does not offer Mac installers when the Windows installer is missing", async () => {
+		const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ assets: [{ name: "app-arm64.dmg", browser_download_url: "https://example.com/app.dmg" }] }) }));
+		try {
+			renderAt("/");
+			fireEvent.click(screen.getByRole("button", { name: "Download the desktop app" }));
+			await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("installer for this computer is not available"));
+			expect(screen.queryByRole("link", { name: /\.dmg/i })).not.toBeInTheDocument();
+		} finally {
+			ua.mockRestore();
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it("collapses to icons and remembers it in localStorage", () => {

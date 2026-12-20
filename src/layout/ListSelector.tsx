@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import ThemeToggle from "@src/components/shared/theme_toggler/ThemeToggle";
 import ChangeFolderButton from "@src/features/desktop/ChangeFolderButton";
-import { getDesktopInstallers, pickInstaller, type ReleaseAsset } from "@src/lib/desktop/links";
+import { desktopPlatform, getDesktopInstallers, pickInstaller, type ReleaseAsset } from "@src/lib/desktop/links";
 import { useNavCollapsed } from "@src/lib/hooks/useNavCollapsed";
 import Button from "@src/components/ui/button/Button";
 
@@ -77,6 +77,7 @@ const ListSelector: React.FC = () => {
 	const [installers, setInstallers] = useState<ReleaseAsset[] | null>(null);
 	const [downloadError, setDownloadError] = useState("");
 	const [loadingDownload, setLoadingDownload] = useState(false);
+	const platform = desktopPlatform();
 	const { collapsed, toggle: toggleCollapsed } = useNavCollapsed();
 
 	const downloadDesktop = async () => {
@@ -88,7 +89,11 @@ const ListSelector: React.FC = () => {
 			if (!assets.length) throw new Error("No installers are available yet.");
 			const installer = await pickInstaller(assets);
 			if (installer) window.location.assign(installer.browser_download_url);
-			else setInstallers(assets);
+			else if (platform === "mac") {
+				const macInstallers = assets.filter((asset) => /\.dmg$/i.test(asset.name));
+				if (macInstallers.length) setInstallers(macInstallers);
+				else setDownloadError("A Mac installer is not available in the latest release.");
+			} else setDownloadError("An installer for this computer is not available in the latest release.");
 		} catch {
 			setDownloadError("Could not load downloads. Please try again.");
 		} finally {
@@ -324,11 +329,11 @@ const ListSelector: React.FC = () => {
 				)}
 				{!window.desktop && (
 					<div className="mt-auto border-t border-white/20 px-1 pt-3 dark:border-white/10">
-						<button
+						<Button
 							type="button"
 							onClick={() => void downloadDesktop()}
-							disabled={loadingDownload}
-							title="Download the desktop app (Windows, Mac, Linux)"
+							disabled={loadingDownload || !platform}
+							title={platform ? "Download the desktop app" : "Desktop downloads are available on Windows, Mac, and Linux computers"}
 							aria-label="Download the desktop app"
 							className={`flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2 py-1.5 text-sm font-medium text-cyan-700 hover:bg-cyan-500/20 dark:text-cyan-300 ${
 								collapsed ? "justify-center" : ""
@@ -343,7 +348,7 @@ const ListSelector: React.FC = () => {
 									Get desktop app
 								</span>
 							)}
-						</button>
+						</Button>
 						{downloadError && <p role="alert" className="mt-2 text-sm text-red-500">{downloadError}</p>}
 						{installers && (
 							<div className="mt-2 space-y-1 text-sm" aria-label="Choose a desktop installer">
