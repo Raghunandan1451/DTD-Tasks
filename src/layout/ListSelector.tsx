@@ -13,10 +13,7 @@ import {
 } from "lucide-react";
 import ThemeToggle from "@src/components/shared/theme_toggler/ThemeToggle";
 import ChangeFolderButton from "@src/features/desktop/ChangeFolderButton";
-import {
-	DESKTOP_APP_DOWNLOAD_URL,
-	resolveDesktopDownload,
-} from "@src/lib/desktop/links";
+import { getDesktopInstallers, pickInstaller, type ReleaseAsset } from "@src/lib/desktop/links";
 import { useNavCollapsed } from "@src/lib/hooks/useNavCollapsed";
 import Button from "@src/components/ui/button/Button";
 
@@ -77,7 +74,27 @@ const DesktopOnlyBadge: React.FC = () => (
 const ListSelector: React.FC = () => {
 	const location = useLocation();
 	const [isOpen, setIsOpen] = useState(false);
+	const [installers, setInstallers] = useState<ReleaseAsset[] | null>(null);
+	const [downloadError, setDownloadError] = useState("");
+	const [loadingDownload, setLoadingDownload] = useState(false);
 	const { collapsed, toggle: toggleCollapsed } = useNavCollapsed();
+
+	const downloadDesktop = async () => {
+		setLoadingDownload(true);
+		setDownloadError("");
+		setInstallers(null);
+		try {
+			const assets = await getDesktopInstallers();
+			if (!assets.length) throw new Error("No installers are available yet.");
+			const installer = await pickInstaller(assets);
+			if (installer) window.location.assign(installer.browser_download_url);
+			else setInstallers(assets);
+		} catch {
+			setDownloadError("Could not load downloads. Please try again.");
+		} finally {
+			setLoadingDownload(false);
+		}
+	};
 
 	const isActive = (
 		currentPath: { pathname: string },
@@ -307,17 +324,10 @@ const ListSelector: React.FC = () => {
 				)}
 				{!window.desktop && (
 					<div className="mt-auto border-t border-white/20 px-1 pt-3 dark:border-white/10">
-						<a
-							href={DESKTOP_APP_DOWNLOAD_URL}
-							onClick={(event) => {
-								// Go straight to the installer for this computer; the href is the fallback.
-								event.preventDefault();
-								void resolveDesktopDownload().then((url) =>
-									window.location.assign(url),
-								);
-							}}
-							target="_blank"
-							rel="noopener noreferrer"
+						<button
+							type="button"
+							onClick={() => void downloadDesktop()}
+							disabled={loadingDownload}
 							title="Download the desktop app (Windows, Mac, Linux)"
 							aria-label="Download the desktop app"
 							className={`flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2 py-1.5 text-sm font-medium text-cyan-700 hover:bg-cyan-500/20 dark:text-cyan-300 ${
@@ -333,7 +343,16 @@ const ListSelector: React.FC = () => {
 									Get desktop app
 								</span>
 							)}
-						</a>
+						</button>
+						{downloadError && <p role="alert" className="mt-2 text-sm text-red-500">{downloadError}</p>}
+						{installers && (
+							<div className="mt-2 space-y-1 text-sm" aria-label="Choose a desktop installer">
+								<p>Choose your installer:</p>
+								{installers.map((asset) => (
+									<a key={asset.name} href={asset.browser_download_url} className="block break-all text-cyan-600 hover:underline dark:text-cyan-300">{asset.name}</a>
+								))}
+							</div>
+						)}
 					</div>
 				)}
 			</nav>

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { pickInstaller } from "@src/lib/desktop/links";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getDesktopInstallers, pickInstaller } from "@src/lib/desktop/links";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const asset = (name: string) => ({ name, browser_download_url: `https://x/${name}` });
 const assets = [
@@ -25,9 +27,22 @@ describe("pickInstaller", () => {
 		expect((await pickInstaller(assets, withArch("arm")))?.name).toBe("DTDTasks-2.1.0-arm64.dmg");
 		expect((await pickInstaller(assets, withArch("x86")))?.name).toBe("DTDTasks-2.1.0-x64.dmg");
 		expect(await pickInstaller(assets, { userAgent: mac })).toBeNull();
+		expect(await pickInstaller(assets, withArch("unknown"))).toBeNull();
 	});
 
 	it("gives up on phones", async () => {
 		expect(await pickInstaller(assets, { userAgent: "Mozilla/5.0 (Linux; Android 14)" })).toBeNull();
+	});
+});
+
+describe("getDesktopInstallers", () => {
+	it("returns downloadable installers from the latest release", async () => {
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ assets: [...assets, asset("latest.yml")] }) }));
+		expect(await getDesktopInstallers()).toEqual(assets);
+	});
+
+	it("reports an unavailable release instead of navigating to GitHub", async () => {
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+		await expect(getDesktopInstallers()).rejects.toThrow();
 	});
 });
