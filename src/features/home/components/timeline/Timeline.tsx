@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, PenLine } from "lucide-react";
 import Button from "@src/components/ui/button/Button";
 import { ConfirmationModal } from "@src/components/shared/dialog/ConfirmModal";
@@ -18,13 +18,14 @@ import { useTimeline } from "@src/features/home/lib/useTimeline";
 import { useTimelineActionsProvider } from "@src/features/home/lib/useTimelineActionsProvider";
 
 interface TimelineProps {
+  refreshVersion?: number;
   showNotification?: (
     message: string,
     type?: "info" | "error" | "success",
   ) => void;
 }
 
-const Timeline: React.FC<TimelineProps> = ({ showNotification }) => {
+const Timeline: React.FC<TimelineProps> = ({ showNotification, refreshVersion = 0 }) => {
   const {
     rows,
     status,
@@ -39,8 +40,15 @@ const Timeline: React.FC<TimelineProps> = ({ showNotification }) => {
     refresh,
     showNotification,
   );
-  const onThisDay = useOnThisDay();
+  const onThisDay = useOnThisDay(refreshVersion);
   const [composerOpen, setComposerOpen] = useState(false);
+  const previousRefresh = useRef(refreshVersion);
+
+  useEffect(() => {
+    if (previousRefresh.current === refreshVersion) return;
+    previousRefresh.current = refreshVersion;
+    refresh();
+  }, [refreshVersion, refresh]);
 
   const handlePosted = () => {
     setComposerOpen(false);

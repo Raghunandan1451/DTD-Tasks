@@ -3,7 +3,7 @@ import { getJournalOnThisDay } from "@src/lib/db/journalRepo";
 import type { JournalEntry } from "@src/lib/db/types";
 
 /** Notes written on today's calendar date in earlier years, newest first. */
-export const useOnThisDay = (): JournalEntry[] => {
+export const useOnThisDay = (refreshVersion = 0): JournalEntry[] => {
 	const [entries, setEntries] = useState<JournalEntry[]>([]);
 
 	useEffect(() => {
@@ -19,7 +19,7 @@ export const useOnThisDay = (): JournalEntry[] => {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [refreshVersion]);
 
 	return entries;
 };

@@ -30,8 +30,10 @@ export const useHomeRefreshOnFocus = (
 				if (store.getState().finance === beforeFinance && finance) {
 					store.dispatch(setFinanceState(finance));
 				}
-				if (store.getState().expenses === beforeExpenses) {
-					store.dispatch(setExpenses(expenses?.expenses ?? []));
+				const nextExpenses = expenses?.expenses ?? [];
+				if (store.getState().expenses === beforeExpenses &&
+					(!beforeExpenses.loaded || JSON.stringify(beforeExpenses.expenses) !== JSON.stringify(nextExpenses))) {
+					store.dispatch(setExpenses(nextExpenses));
 				}
 
 				const storage = getStorage();

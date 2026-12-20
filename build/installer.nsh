@@ -10,6 +10,16 @@
   ${EndIf}
 !macroend
 
+; Keep user data alongside the managed application directory. Never remove or
+; replace it during an upgrade, and leave legacy installation layouts alone.
+!macro customInstall
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 == "Application"
+    ${GetParent} "$INSTDIR" $1
+    CreateDirectory "$1\Data"
+  ${EndIf}
+!macroend
+
 ; The directory page can change INSTDIR after customInit. Normalise it before
 ; extraction; Abort skips this non-interactive page.
 !macro customPageAfterChangeDir

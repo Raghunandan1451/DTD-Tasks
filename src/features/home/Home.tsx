@@ -15,7 +15,7 @@ import { useHomeRefreshOnFocus } from "@src/features/desktop/useHomeRefreshOnFoc
 
 const Home: React.FC = () => {
 	const { notifications, showNotification } = useNotifications();
-	// Bumped after an import: remounting the feed makes it reload its data.
+	// Reload the feed after imports or external changes without remounting it.
 	const [feedVersion, setFeedVersion] = useState(0);
 	const refreshHome = useCallback(
 		() => setFeedVersion((value) => value + 1),
@@ -81,7 +81,7 @@ const Home: React.FC = () => {
 				</div>
 			)}
 
-			<Timeline key={feedVersion} showNotification={showNotification} />
+			<Timeline refreshVersion={feedVersion} showNotification={showNotification} />
 
 			<NotificationCenter notifications={notifications} />
 		</div>

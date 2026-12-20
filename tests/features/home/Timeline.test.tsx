@@ -96,6 +96,18 @@ describe("Timeline", () => {
 		).toBeInTheDocument();
 	});
 
+	it("refreshes without closing an open composer", () => {
+		const store = configureStore({ reducer: { expenses: expensesReducer, fileManager: markdownReducer } });
+		const view = (version: number) => (
+			<Provider store={store}><MemoryRouter><Timeline refreshVersion={version} /></MemoryRouter></Provider>
+		);
+		const { rerender } = render(view(0));
+		fireEvent.click(screen.getByRole("button", { name: "New note" }));
+		rerender(view(1));
+		expect(state.refresh).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole("form", { name: "Write a journal note" })).toBeInTheDocument();
+	});
+
 	it("shows a skeleton while loading", () => {
 		state.status = "loading" satisfies TimelineStatus;
 		renderTimeline();
