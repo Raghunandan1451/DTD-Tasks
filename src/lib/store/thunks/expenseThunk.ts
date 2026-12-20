@@ -23,7 +23,7 @@ export const hydrateExpenses = createAsyncThunk(
 			}
 		} catch (error) {
 			console.error("Failed to hydrate expenses:", error);
-			dispatch(setExpenses([]));
+			throw error;
 		}
 	},
 );

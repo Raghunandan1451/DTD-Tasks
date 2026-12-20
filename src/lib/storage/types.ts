@@ -134,7 +134,7 @@ export interface FinanceStore {
 	loadFinance(): Promise<FinanceState | null>;
 	saveFinance(state: FinanceState): Promise<void>;
 	loadExpenses(): Promise<ExpensesState | null>;
-	saveExpenses(state: ExpensesState): Promise<void>;
+	saveExpenses(state: ExpensesState, deletedIds?: readonly string[]): Promise<void>;
 }
 
 export interface StorageProvider {

@@ -170,8 +170,28 @@ describe("folder finance store", () => {
 		const store = createFolderFinanceStore(h.fs);
 		await store.loadExpenses();
 		await store.saveExpenses(expensesState([entry("a", "2026-11-02"), entry("b", "2026-10-30")]));
-		await store.saveExpenses(expensesState([entry("a", "2026-11-02")]));
+		await store.saveExpenses(expensesState([entry("a", "2026-11-02")]), ["b"]);
 		expect(h.trashed).toEqual(["Finance/expenses/2026-10.json"]);
+	});
+
+	it("refuses to discard loaded expenses without an explicit deletion", async () => {
+		const h = fakeFs();
+		const store = createFolderFinanceStore(h.fs);
+		await store.loadExpenses();
+		await store.saveExpenses(expensesState([entry("a", "2026-11-02")]));
+		await expect(store.saveExpenses(expensesState([entry("salary", "2026-11-03")]))).rejects.toThrow("missing from memory");
+		expect((await createFolderFinanceStore(h.fs).loadExpenses())!.expenses.map((item) => item.id)).toEqual(["a"]);
+	});
+
+	it("refuses to overwrite a month changed outside the app", async () => {
+		const h = fakeFs();
+		const store = createFolderFinanceStore(h.fs);
+		await store.loadExpenses();
+		await store.saveExpenses(expensesState([entry("a", "2026-11-02")]));
+		const external = JSON.stringify({ version: 1, expenses: { expenses: [entry("external", "2026-11-02")] } });
+		h.files.set("Finance/expenses/2026-11.json", external);
+		await expect(store.saveExpenses(expensesState([entry("a", "2026-11-02"), entry("b", "2026-11-03")]))).rejects.toThrow("changed outside");
+		expect(h.files.get("Finance/expenses/2026-11.json")).toBe(external);
 	});
 
 	it("keeps a damaged month aside, still loads its valid entries, and reports it", async () => {

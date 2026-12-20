@@ -59,6 +59,11 @@ const api: DesktopApi = {
 			beforeCloseHandlers.delete(handler);
 		};
 	},
+	onFolderChanged(handler) {
+		const listener = () => handler();
+		ipcRenderer.on("folder:changed", listener);
+		return () => ipcRenderer.removeListener("folder:changed", listener);
+	},
 };
 
 contextBridge.exposeInMainWorld("desktop", api);

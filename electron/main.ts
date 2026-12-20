@@ -11,6 +11,7 @@ import {
 } from "electron";
 import path from "node:path";
 import { promises as fs } from "node:fs";
+import { watch, type FSWatcher } from "node:fs";
 import type { FolderState } from "@src/lib/desktop/types";
 import { readConfig, writeConfig } from "@shell/appConfig";
 import { createWindow, DEV_URL } from "@shell/createWindow";
@@ -52,6 +53,22 @@ let root: string | null = null;
 /** A folder the user picked that still needs a yes from them. */
 let pending: string | null = null;
 let mainWindow: BrowserWindow | null = null;
+let folderWatcher: FSWatcher | null = null;
+
+function watchFolder(candidate: string) {
+	folderWatcher?.close();
+	try {
+		folderWatcher = watch(candidate, { recursive: true }, (_event, filename) => {
+			const name = filename?.toString().replace(/\\/g, "/").toLowerCase();
+			if (!name || name.startsWith("finance/") || name.startsWith("journal/") || name.startsWith(".dtdtasks/activity/")) {
+				mainWindow?.webContents.send("folder:changed");
+			}
+		});
+		folderWatcher.on("error", () => { folderWatcher?.close(); folderWatcher = null; });
+	} catch {
+		folderWatcher = null;
+	}
+}
 
 // ── Folder state management ──
 const configDir = () => app.getPath("userData");
@@ -59,8 +76,7 @@ const configDir = () => app.getPath("userData");
 async function stateFor(candidate: string): Promise<FolderState> {
 	const result = await inspectFolder(candidate);
 	if (result.kind === "ok") {
-		root = candidate;
-		return { status: "ready", path: candidate };
+		return acceptFolder(candidate);
 	}
 	root = null;
 	if (result.kind === "problem") {
@@ -87,6 +103,7 @@ async function acceptFolder(candidate: string): Promise<FolderState> {
 	root = candidate;
 	pending = null;
 	await writeConfig(configDir(), { dataFolder: candidate });
+	watchFolder(candidate);
 	return { status: "ready", path: candidate };
 }
 
@@ -110,6 +127,7 @@ async function currentState(): Promise<FolderState> {
 	const result = await inspectFolder(dataFolder);
 	if (result.kind === "ok") {
 		root = dataFolder;
+		watchFolder(dataFolder);
 		return { status: "ready", path: dataFolder };
 	}
 	root = null;
@@ -175,6 +193,8 @@ function registerIpc() {
 	handle("folder:retry", currentState);
 
 	handle("folder:forget", async () => {
+		folderWatcher?.close();
+		folderWatcher = null;
 		root = null;
 		pending = null;
 		await writeConfig(configDir(), { skipDefaultDataFolder: true });

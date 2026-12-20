@@ -5,8 +5,6 @@ import { setFinanceState } from "@src/lib/store/slices/financeSlice";
 import { getFinanceStore, getStorage } from "@src/lib/storage";
 import { flushPendingSaves } from "@src/lib/utils/persistMiddleware";
 
-const EXTERNAL_HOME_CHECK_MS = 1000;
-
 /** Desktop only. Re-reads timeline sources and reloads expenses from folder files. */
 export const useHomeRefreshOnFocus = (
 	enabled: boolean,
@@ -15,8 +13,10 @@ export const useHomeRefreshOnFocus = (
 	useEffect(() => {
 		if (!enabled) return;
 		let running = false;
+		let queued = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		const check = async () => {
-			if (running) return;
+			if (running) { queued = true; return; }
 			running = true;
 			try {
 				await flushPendingSaves();
@@ -27,7 +27,7 @@ export const useHomeRefreshOnFocus = (
 					financeStore.loadFinance(),
 					financeStore.loadExpenses(),
 				]);
-				if (store.getState().finance === beforeFinance && finance) {
+				if (store.getState().finance === beforeFinance && finance && JSON.stringify(beforeFinance) !== JSON.stringify(finance)) {
 					store.dispatch(setFinanceState(finance));
 				}
 				const nextExpenses = expenses?.expenses ?? [];
@@ -46,14 +46,20 @@ export const useHomeRefreshOnFocus = (
 				/* a failed look is harmless; the next focus tries again */
 			} finally {
 				running = false;
+				if (queued) { queued = false; void check(); }
 			}
 		};
+		const changed = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => void check(), 250);
+		};
+		const unsubscribe = window.desktop?.onFolderChanged?.(changed);
 		window.addEventListener("focus", check);
-		const interval = window.setInterval(check, EXTERNAL_HOME_CHECK_MS);
 		void check();
 		return () => {
 			window.removeEventListener("focus", check);
-			window.clearInterval(interval);
+			clearTimeout(timer);
+			unsubscribe?.();
 		};
 	}, [enabled, refreshTimeline]);
 };

@@ -67,6 +67,7 @@ export interface DesktopApi {
 	};
 	/** Main asks the page to save everything before the window closes. */
 	onBeforeClose(handler: () => Promise<void> | void): () => void;
+	onFolderChanged(handler: () => void): () => void;
 }
 
 declare global {

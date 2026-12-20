@@ -23,9 +23,10 @@ const sliceStorageKeys: Record<string, string> = {
  * How each slice is written. Notes and finance go through the active store
  * (IndexedDB in the browser, files in the data folder on desktop).
  */
-const saveSlice = (sliceName: string, key: string, state: unknown): Promise<void> => {
+const pendingExpenseDeletions = new Set<string>();
+const saveSlice = (sliceName: string, key: string, state: unknown, deletedIds: readonly string[]): Promise<void> => {
 	if (sliceName === "fileManager") return getNotesStore().saveTree(state as FileState);
-	if (sliceName === "expenses") return getFinanceStore().saveExpenses(state as ExpensesState);
+	if (sliceName === "expenses") return getFinanceStore().saveExpenses(state as ExpensesState, deletedIds);
 	if (sliceName === "finance") return getFinanceStore().saveFinance(state as FinanceState);
 	return saveToIndexedDB(key, state);
 };
@@ -58,9 +59,11 @@ const DEFAULT_DELAY = 1000;
 
 const runSave = (sliceName: string, key: string, stateToSave: unknown): Promise<void> => {
 	const isNotes = sliceName === "fileManager";
+	const deletedIds = sliceName === "expenses" ? [...pendingExpenseDeletions] : [];
 	if (isNotes) markSaving();
-	const saving: Promise<void> = saveSlice(sliceName, key, stateToSave)
+	const saving: Promise<void> = saveSlice(sliceName, key, stateToSave, deletedIds)
 		.then(() => {
+			for (const id of deletedIds) pendingExpenseDeletions.delete(id);
 			failedSaves.delete(key);
 			if (isNotes) markSaved();
 			afterSave[sliceName]?.(stateToSave);
@@ -98,6 +101,11 @@ export const persistMiddleware: Middleware =
 		if (!isReduxAction(action)) return next(action);
 
 		const sliceName = action.type.split("/")[0];
+		// Hydration lifecycle actions do not represent edits. Persisting the
+		// initial empty expenses while a folder is loading can erase its months.
+		if (sliceName === "expenses" && /^expenses\/hydrate\//.test(action.type)) {
+			return next(action);
+		}
 		// Thunk lifecycle and selection actions do not change note files. In
 		// particular, saving the pre-hydration state can race the loaded tree.
 		if (sliceName === "fileManager" && (
@@ -114,6 +122,9 @@ export const persistMiddleware: Middleware =
 		}
 
 		const result = next(action);
+		if (action.type === "expenses/deleteExpense" && "payload" in action && typeof action.payload === "string") {
+			pendingExpenseDeletions.add(action.payload);
+		}
 
 		if (typeof action.type === "string") {
 			if (action.type === MARKDOWN_RELOAD_ACTION) {
@@ -125,6 +136,7 @@ export const persistMiddleware: Middleware =
 				const key = sliceStorageKeys[sliceName];
 				const state = store.getState() as RootState;
 				const sliceState = state[sliceName as keyof RootState];
+				if (sliceName === "expenses" && !(sliceState as ExpensesState).loaded) return result;
 
 				if (!debouncedSaves[key]) {
 					const isNotes = sliceName === "fileManager";
