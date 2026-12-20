@@ -1,11 +1,7 @@
-/** Where the Windows installer of the desktop app is published (the newest release). */
-export const DESKTOP_APP_DOWNLOAD_URL =
-	"https://github.com/Raghunandan1451/DTD-Tasks/releases/latest";
-
 const LATEST_RELEASE_API =
 	"https://api.github.com/repos/Raghunandan1451/DTD-Tasks/releases/latest";
 
-interface ReleaseAsset {
+export interface ReleaseAsset {
 	name: string;
 	browser_download_url: string;
 }
@@ -33,27 +29,21 @@ export async function pickInstaller(
 		} catch {
 			arch = undefined;
 		}
-		if (!arch) return null;
-		const want = arch === "arm" ? "arm64" : "x64";
+		if (arch !== "arm" && arch !== "arm64" && arch !== "x86" && arch !== "x64") return null;
+		const want = arch === "arm" || arch === "arm64" ? "arm64" : "x64";
 		return find((n) => n.endsWith(".dmg") && n.includes(want));
 	}
 	return null;
 }
 
-/**
- * Where the "Get desktop app" button should go: the installer for this computer
- * when the newest release has one, otherwise the release page to choose from.
- */
-export async function resolveDesktopDownload(): Promise<string> {
-	try {
-		const response = await fetch(LATEST_RELEASE_API, {
-			headers: { Accept: "application/vnd.github+json" },
-		});
-		if (!response.ok) return DESKTOP_APP_DOWNLOAD_URL;
-		const release = (await response.json()) as { assets?: ReleaseAsset[] };
-		const asset = await pickInstaller(release.assets ?? []);
-		return asset?.browser_download_url ?? DESKTOP_APP_DOWNLOAD_URL;
-	} catch {
-		return DESKTOP_APP_DOWNLOAD_URL;
-	}
+/** Retrieve installers for the latest published release. */
+export async function getDesktopInstallers(): Promise<ReleaseAsset[]> {
+	const response = await fetch(LATEST_RELEASE_API, {
+		headers: { Accept: "application/vnd.github+json" },
+	});
+	if (!response.ok) throw new Error("Could not load downloads");
+	const release = (await response.json()) as { assets?: ReleaseAsset[] };
+	return (release.assets ?? []).filter((asset) =>
+		/\.(exe|dmg|appimage|deb)$/i.test(asset.name) && typeof asset.browser_download_url === "string",
+	);
 }
