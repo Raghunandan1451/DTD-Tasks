@@ -10,6 +10,8 @@ export interface BaseItem {
 export interface File extends BaseItem {
 	type: "file";
 	content: string;
+	/** Local date this file was first discovered by the desktop notes store. */
+	firstSeenDate?: string;
 }
 
 export interface Folder extends BaseItem {

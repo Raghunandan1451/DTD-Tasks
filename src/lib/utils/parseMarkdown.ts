@@ -68,7 +68,9 @@ interface BlockToken {
 }
 
 function tokenizeBlocks(markdown: string): BlockToken[] {
-	const lines = markdown.split("\n");
+	// External editors commonly write a UTF-8 BOM and Windows line endings.
+	// Normalize for display only; the original file remains untouched.
+	const lines = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
 	const tokens: BlockToken[] = [];
 	let i = 0;
 

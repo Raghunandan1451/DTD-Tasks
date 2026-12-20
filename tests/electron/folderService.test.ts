@@ -155,6 +155,8 @@ describe("appConfig", () => {
 		expect(await readConfig(root)).toEqual({});
 		await writeConfig(root, { dataFolder: "D:\\Notes" });
 		expect(await readConfig(root)).toEqual({ dataFolder: "D:\\Notes" });
+		await writeConfig(root, { skipDefaultDataFolder: true });
+		expect(await readConfig(root)).toEqual({ skipDefaultDataFolder: true });
 		await fs.writeFile(path.join(root, "config.json"), "{broken");
 		expect(await readConfig(root)).toEqual({});
 	});

@@ -1,4 +1,5 @@
-import { MARKDOWN_LOG_UNIQUE_INDEX, getDB } from "@src/lib/db/database";
+import { getDB } from "@src/lib/db/database";
+import { MARKDOWN_LOG_UNIQUE_INDEX } from "@src/lib/db/schema";
 import { newId } from "@src/lib/db/newId";
 import type { ActivityStore } from "@src/lib/storage/types";
 import { toLocalDay } from "@src/lib/utils/isoDate";
@@ -39,7 +40,11 @@ export const indexedDbActivityStore: ActivityStore = {
 
 	inRange: async (fromDay, toDay) => {
 		const db = await getDB();
-		return db.getAllFromIndex("markdownLog", "day", IDBKeyRange.bound(fromDay, toDay));
+		return db.getAllFromIndex(
+			"markdownLog",
+			"day",
+			IDBKeyRange.bound(fromDay, toDay),
+		);
 	},
 
 	dayBefore: async (beforeDay) => {

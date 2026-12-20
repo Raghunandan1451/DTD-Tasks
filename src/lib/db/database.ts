@@ -1,60 +1,17 @@
-import {
-	openDB,
-	DBSchema,
-	IDBPDatabase,
-	IDBPTransaction,
-	StoreNames,
-} from "idb";
-import type {
-	Board,
-	JournalEntry,
-	MarkdownAction,
-	MarkdownLogEntry,
-} from "@src/lib/db/types";
+import { openDB, IDBPDatabase, IDBPTransaction, StoreNames, unwrap } from "idb";
+import { migrateAioListToDtdTasks } from "@src/lib/db/migrations/migrateAioListToDtdTasks";
+import { AppDB, MARKDOWN_LOG_UNIQUE_INDEX } from "@src/lib/db/schema";
 
-export const DB_NAME = "AIO-List";
+export const DB_NAME = "DTD-Tasks";
 // v5 adds the `boards` store for Nodes & Notes.
 // v4 re-runs the (now idempotent) timeline store setup: a local database that
 // reached v3 before those stores were being created would otherwise never get them.
-export const DB_VERSION = 5;
-
-/** Unique index that makes [fileId, day, action] a natural upsert key. */
-export const MARKDOWN_LOG_UNIQUE_INDEX = "fileId_day_action";
+export const DB_VERSION = 6;
 
 /** v1 stored the removed Events page under this key. */
 export const LEGACY_CALENDAR_KEY = "redux_calendar_data";
 /** v2 parks old events here until the user downloads or skips them. */
 export const LEGACY_EVENTS_PENDING_KEY = "legacy_events_pending";
-
-interface AppDB extends DBSchema {
-	data: {
-		key: string;
-		value: unknown;
-	};
-	journal: {
-		key: string;
-		value: JournalEntry;
-		indexes: { createdAt: number };
-	};
-	journalImages: {
-		key: string;
-		/** Left over from the removed image feature; never written any more. */
-		value: { id: string; blob: Blob };
-	};
-	markdownLog: {
-		key: string;
-		value: MarkdownLogEntry;
-		indexes: {
-			day: string;
-			fileId_day_action: [string, string, MarkdownAction];
-		};
-	};
-	boards: {
-		key: string;
-		value: Board;
-		indexes: { updatedAt: number };
-	};
-}
 
 export type DbStatus = "idle" | "blocked" | "error";
 
@@ -96,10 +53,6 @@ const ensureTimelineStores = (db: IDBPDatabase<AppDB>, tx: UpgradeTx): void => {
 		journal.createIndex("createdAt", "createdAt");
 	}
 
-	if (!db.objectStoreNames.contains("journalImages")) {
-		db.createObjectStore("journalImages", { keyPath: "id" });
-	}
-
 	const markdownLog = db.objectStoreNames.contains("markdownLog")
 		? tx.objectStore("markdownLog")
 		: db.createObjectStore("markdownLog", { keyPath: "id" });
@@ -135,28 +88,36 @@ export const getDB = (): Promise<IDBPDatabase<AppDB>> => {
 					db.createObjectStore("data");
 				}
 
-				// Timeline stores. Created before any await so the versionchange
-				// transaction is still active.
+				// Timeline stores.
 				ensureTimelineStores(db, tx);
 				ensureBoardsStore(db, tx);
 
-				// v1 -> v2: Events was removed. Keep its data aside for a
-				// one-time download, then drop the old key.
+				// v1 -> v2: Preserve legacy Events data for download.
 				if (oldVersion > 0 && oldVersion < 2) {
 					const store = tx.objectStore("data");
 					const calendar = await store.get(LEGACY_CALENDAR_KEY);
+
 					if (hasEvents(calendar)) {
 						await store.put(calendar, LEGACY_EVENTS_PENDING_KEY);
 					}
+
 					await store.delete(LEGACY_CALENDAR_KEY);
+				}
+
+				// v6: Remove the obsolete journalImages store.
+				const nativeDb = unwrap(db);
+
+				if (
+					oldVersion < 6 &&
+					nativeDb.objectStoreNames.contains("journalImages")
+				) {
+					nativeDb.deleteObjectStore("journalImages");
 				}
 			},
 			blocked() {
-				// Another tab still has the old version open.
 				setStatus("blocked");
 			},
 			blocking() {
-				// A newer version is waiting in another tab: let it upgrade.
 				const closing = dbPromise;
 				dbPromise = null;
 				closing?.then((db) => db.close());
@@ -165,9 +126,15 @@ export const getDB = (): Promise<IDBPDatabase<AppDB>> => {
 				dbPromise = null;
 			},
 		})
-			.then((db) => {
-				setStatus("idle");
-				return db;
+			.then(async (db) => {
+				try {
+					await migrateAioListToDtdTasks(db);
+					setStatus("idle");
+					return db;
+				} catch (error) {
+					db.close();
+					throw error;
+				}
 			})
 			.catch((error: unknown) => {
 				dbPromise = null;
@@ -178,8 +145,13 @@ export const getDB = (): Promise<IDBPDatabase<AppDB>> => {
 	return dbPromise;
 };
 
-/** Surfaces write failures (quota exceeded and similar) through the status. */
-export const withErrorStatus = async <T>(operation: () => Promise<T>): Promise<T> => {
+/**
+ * High order function to wrap database operations and surface write failures through the status.
+ * Surfaces write failures (quota exceeded and similar) through the status.
+ */
+export const withErrorStatus = async <T>(
+	operation: () => Promise<T>,
+): Promise<T> => {
 	try {
 		return await operation();
 	} catch (error) {

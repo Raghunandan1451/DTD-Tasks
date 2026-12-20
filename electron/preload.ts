@@ -1,3 +1,8 @@
+/**
+ * contextBridge: Safely expose APIs from the main process to the renderer process in Electron.
+ * ipcRenderer: Allows the renderer process to communicate with the main process asynchronously.
+ * DesktopApi: Type definition for the API exposed to the renderer process.
+ */
 import { contextBridge, ipcRenderer } from "electron";
 import type { DesktopApi } from "@src/lib/desktop/types";
 
@@ -17,6 +22,14 @@ ipcRenderer.on("desktop:before-close", async () => {
 	}
 });
 
+/**
+ * window.desktop.folder.choose() - Opens the native folder dialog. The page never supplies a path.
+ * window.desktop.fs.readText(rel) - Reads a text file relative to the data folder. Returns null if missing.
+ * window.desktop.shel.saveFile(name, base64, folder, replace) -
+ * 	Writes an export straight into the data folder (Exports/ by default, or QR/, Finance/, Boards/),
+ * 	with no Save dialog. A taken name becomes "name (2).ext" unless `replace` is set.
+ * 	Resolves to the saved path.
+ */
 const api: DesktopApi = {
 	folder: {
 		getState: () => invoke("folder:getState"),

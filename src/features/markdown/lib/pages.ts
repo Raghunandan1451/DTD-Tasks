@@ -16,7 +16,7 @@ export interface DiaryPage {
 	body: string;
 }
 
-const MARKER = /^<!-- page: (\d{4}-\d{2}-\d{2}) -->\n?/gm;
+const MARKER = /^<!-- page: (\d{4}-\d{2}-\d{2}) -->\r?\n?/gm;
 
 export const todayKey = (d: Date = new Date()): string => format(d, "yyyy-MM-dd");
 

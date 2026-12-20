@@ -1,8 +1,5 @@
-import {
-	MARKDOWN_LOG_UNIQUE_INDEX,
-	getDB,
-	withErrorStatus,
-} from "@src/lib/db/database";
+import { getDB, withErrorStatus } from "@src/lib/db/database";
+import { MARKDOWN_LOG_UNIQUE_INDEX } from "@src/lib/db/schema";
 import type { MergeResult, TimelineData } from "@src/lib/db/timelineBackupRepo";
 import type { TimelineStore } from "@src/lib/storage/types";
 
@@ -14,10 +11,7 @@ import type { TimelineStore } from "@src/lib/storage/types";
 const mergeTimelineData = (data: TimelineData): Promise<MergeResult> =>
 	withErrorStatus(async () => {
 		const db = await getDB();
-		const tx = db.transaction(
-			["journal", "markdownLog"],
-			"readwrite",
-		);
+		const tx = db.transaction(["journal", "markdownLog"], "readwrite");
 		const journal = tx.objectStore("journal");
 		const log = tx.objectStore("markdownLog");
 		const result: MergeResult = {
@@ -51,4 +45,6 @@ const mergeTimelineData = (data: TimelineData): Promise<MergeResult> =>
 		return result;
 	});
 
-export const indexedDbTimelineStore: TimelineStore = { restore: mergeTimelineData };
+export const indexedDbTimelineStore: TimelineStore = {
+	restore: mergeTimelineData,
+};

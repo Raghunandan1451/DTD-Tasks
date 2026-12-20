@@ -1,5 +1,6 @@
 import type { File, Folder } from "@src/features/markdown/type";
 import { newId } from "@src/lib/db/newId";
+import { todayKey } from "@src/features/markdown/lib/pages";
 import {
 	IGNORED_NOTES_FOLDERS,
 	isHiddenName,
@@ -67,6 +68,8 @@ export const scanNotes = async (
 	knownIndex?: NotesIndex,
 ): Promise<(File | Folder)[]> => {
 	const index = knownIndex ?? (await readIndex(fs));
+	const datesById = new Map(Object.values(index.paths).filter((entry) => entry.kind === "file" && entry.firstSeenDate).map((entry) => [entry.id, entry.firstSeenDate!]));
+	const discoveredToday = todayKey();
 	const root = await readDir(fs, "");
 	const files = allFiles(root);
 	const onDisk = new Set(files.map((f) => f.path));
@@ -112,11 +115,13 @@ export const scanNotes = async (
 			});
 		}
 		for (const file of dir.files) {
+			const id = fileId(file);
 			items.push({
-				id: fileId(file),
+				id,
 				path: file.name,
 				type: "file",
 				content: file.content,
+				firstSeenDate: datesById.get(id) ?? discoveredToday,
 			});
 		}
 		return items;

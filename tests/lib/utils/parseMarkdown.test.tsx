@@ -3,6 +3,12 @@ import { render } from "@testing-library/react";
 import { parseMarkdown } from "@src/lib/utils/parseMarkdown";
 
 describe("parseMarkdown", () => {
+	it("renders Markdown from Windows files with a BOM and CRLF", () => {
+		const { container } = render(<>{parseMarkdown("\uFEFF# Title\r\n## Section\r\n- Item")}</>);
+		expect(container.querySelector("h1")?.textContent).toBe("Title");
+		expect(container.querySelector("h2")?.textContent).toBe("Section");
+		expect(container.querySelector("li")?.textContent).toBe("Item");
+	});
 	it("renders a paragraph", () => {
 		const { container } = render(
 			<>{parseMarkdown("This is a paragraph")}</>

@@ -14,6 +14,7 @@ vi.mock("@src/lib/storage", () => ({
 
 vi.mock("@src/lib/utils/persistMiddleware", () => ({
 	flushPendingSaves: mocks.flush,
+	persistMiddleware: () => (next: (action: unknown) => unknown) => (action: unknown) => next(action),
 }));
 
 const RefreshNotes = () => {

@@ -90,6 +90,8 @@ export interface NotesStore {
 
 /** Where journal notes are kept. */
 export interface JournalStore {
+	/** Folder stores only: discard cached file contents and re-read external changes. */
+	refresh?(): Promise<void>;
 	/** Creates a note dated "now". There is deliberately no way to pass a date. */
 	add(input: JournalInput): Promise<JournalEntry>;
 	/** Edits text, mood and tags only; createdAt never changes. */
@@ -106,6 +108,8 @@ export interface JournalStore {
 
 /** Where the notes activity log (what the Home timeline shows for notes) is kept. */
 export interface ActivityStore {
+	/** Folder stores only: discard cached file contents and re-read external changes. */
+	refresh?(): Promise<void>;
 	/** Records one event; [fileId, day, action] is unique (see activityLogic). */
 	log(
 		fileId: string,

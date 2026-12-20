@@ -88,6 +88,15 @@ describe("DiaryEditor scroll view", () => {
 		expect(screen.queryByLabelText("Page text")).toBeNull();
 	});
 
+	it.each(["scroll", "book"])("previews an external Windows Markdown file in %s view without changing it", (view) => {
+		localStorage.setItem("diary:view", view);
+		const content = "# Boards: Feature Knowledge Base\r\n\r\n## Mental model\r\n\r\nA Board is a persisted graph.";
+		const store = setup("a.md", content);
+		expect(screen.getByRole("heading", { level: 1, name: "Boards: Feature Knowledge Base" })).toBeInTheDocument();
+		expect(screen.getByRole("heading", { level: 2, name: "Mental model" })).toBeInTheDocument();
+		expect(store.getState().fileManager.content).toBe(content);
+	});
+
 	it("edits only the entry being typed in and leaves the dates alone", () => {
 		const store = setup();
 		fireEvent.click(screen.getByLabelText("Edit mode"));

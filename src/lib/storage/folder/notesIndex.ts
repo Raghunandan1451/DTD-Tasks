@@ -16,6 +16,7 @@ export interface IndexEntry {
 	kind: "file" | "folder";
 	/** Content fingerprint, files only; used to tell a rename from a new note. */
 	hash?: string;
+	firstSeenDate?: string;
 }
 
 export interface NotesIndex {
@@ -41,7 +42,8 @@ const isEntry = (value: unknown): value is IndexEntry => {
 	return (
 		typeof entry.id === "string" &&
 		(entry.kind === "file" || entry.kind === "folder") &&
-		(entry.hash === undefined || typeof entry.hash === "string")
+		(entry.hash === undefined || typeof entry.hash === "string") &&
+		(entry.firstSeenDate === undefined || typeof entry.firstSeenDate === "string")
 	);
 };
 
@@ -77,7 +79,7 @@ export const buildIndex = (files: (File | Folder)[]): NotesIndex => {
 				paths[path] = { id: item.id, kind: "folder" };
 				walk(item.children, path);
 			} else {
-				paths[path] = { id: item.id, kind: "file", hash: hashContent(item.content) };
+				paths[path] = { id: item.id, kind: "file", hash: hashContent(item.content), ...(item.firstSeenDate ? { firstSeenDate: item.firstSeenDate } : {}) };
 			}
 		}
 	};
