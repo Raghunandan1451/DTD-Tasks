@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getDesktopInstallers, pickInstaller } from "@src/lib/desktop/links";
+import { desktopPlatform, getDesktopInstallers, pickInstaller } from "@src/lib/desktop/links";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,6 +32,13 @@ describe("pickInstaller", () => {
 
 	it("gives up on phones", async () => {
 		expect(await pickInstaller(assets, { userAgent: "Mozilla/5.0 (Linux; Android 14)" })).toBeNull();
+	});
+
+	it("uses browser platform information when the user agent is reduced", async () => {
+		const nav = { userAgent: "Mozilla/5.0", userAgentData: { platform: "Windows", mobile: false } };
+		expect(desktopPlatform(nav)).toBe("windows");
+		expect((await pickInstaller(assets, nav))?.name).toBe("DTDTasks-Setup-2.1.0.exe");
+		expect(await pickInstaller(assets.filter((a) => !a.name.endsWith(".exe")), nav)).toBeNull();
 	});
 });
 
