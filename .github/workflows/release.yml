@@ -69,7 +69,7 @@ jobs:
                     echo "Tag $GITHUB_REF_NAME does not match package version $version" >&2
                     exit 1
                   fi
-                  for pattern in "release/DTDTasks-Setup-$version.exe" "release/DTDTasks-$version-arm64.dmg" "release/DTDTasks-$version-x64.dmg" "release/DTDTasks-$version-x64.AppImage" "release/DTDTasks-$version-x64.deb"; do
+                  for pattern in "release/DTDTasks-Setup-$version.exe" "release/DTDTasks-$version-arm64.dmg" "release/DTDTasks-$version-x64.dmg" "release/DTDTasks-$version-x86_64.AppImage" "release/DTDTasks-$version-amd64.deb"; do
                     if [[ ! -f "$pattern" ]]; then
                       echo "Missing installer: $pattern" >&2
                       exit 1
